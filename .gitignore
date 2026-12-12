@@ -1,0 +1,17 @@
+/config.json
+/config.json.*
+/storage/*
+!/storage/.htaccess
+!/storage/.gitkeep
+/urls.json
+/visits.sqlite*
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+/.env
+/.env.*
+/backups/
+/.shorturl-*

@@ -1,21 +1,22 @@
-# Enable URL rewriting
-RewriteEngine On
+Options -Indexes -MultiViews
+DirectoryIndex index.php
 
-# Make sure the requested resource isn't an actual file or directory
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.|\.(?:json|sqlite(?:3)?(?:-(?:wal|shm|journal))?|db(?:3)?(?:-(?:wal|shm|journal))?|sql|bak|tmp|log|sh|lock|py)$|^(?:README|CHANGELOG))">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+RewriteRule ^(?:app|storage|bin|tests|backups|\.git|\.agents|\.codex)(?:/|$) - [F,L,NC]
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^(?:config(?:\.example)?\.json.*|urls\.json.*|visits\.sqlite.*)$ - [F,L,NC]
+RewriteRule ^router\.php$ - [F,L]
+
+RewriteRule ^api/v1(?:/(.*))?/?$ api.php?route=$1 [QSA,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-
-# Redirect all non-file/non-dir requests to index.php (or go.php)
-RewriteRule ^([A-Za-z0-9_-]+)/?$ index.php?short=$1 [L,QSA]
-
-# Block direct access to SQLite files
-<FilesMatch "\.sqlite$">
-    Order Allow,Deny
-    Deny from all
-</FilesMatch>
-
-# Also block backups or temp SQLite files
-<FilesMatch "\.(sqlite|sqlite3|db|db3|sql|bak|tmp)$">
-    Order Allow,Deny
-    Deny from all
-</FilesMatch>
+RewriteRule ^([A-Za-z0-9_-]+)/?$ index.php?short=$1 [L]

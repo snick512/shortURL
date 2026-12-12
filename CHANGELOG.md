@@ -1,0 +1,18 @@
+# Changelog
+
+## 2.0.0 — 2026-12-12
+
+- Replace JSON link mappings with indexed SQLite link storage. Keep website configuration in editable JSON, with validation and atomic writes.
+- Import original `urls.json` links and `visits.sqlite` history transactionally and once, retaining source files and import counts.
+- Add an administrator dashboard with first-run setup, sign-in, search and pagination, custom/random URL creation, bulk creation, edit controls, expiration, status controls, copying, deletion, per-link reports, API-key management, and settings.
+- Add a responsive dark neon theme and persistent light-mode toggle, local SVG icons, keyboard focus states, labeled controls, dialogs, status messages, and an accessible chart data table. Remove CDN chart/map dependencies.
+- Add a versioned API with query-route equivalents, scoped hashed Bearer tokens, POST creation, GET search/read, PATCH updates, DELETE, bulk results, 24-hour idempotency, rate limiting, and structured errors.
+- Preserve `url.php` POST compatibility and original creation fields. Keep analytics summary aliases. Make GET creation/query-string credentials an explicit compatibility option.
+- Make short-name length, alphabet, prefix, custom names, duplicate-destination reuse, and redirect status configurable. Use secure random generation, unique constraints, and serialized writes.
+- Track local click history, daily counts, pseudonymous unique-visitor estimates, referrers, and recent traffic. Omit new visitor IPs by default, remove referrer paths/queries, avoid external geolocation calls, and support optional retention.
+- Protect administration with hashed passwords, private sessions, CSRF tokens, login limits, secret-redacted settings, and session invalidation after password changes.
+- Add optional SQLite-to-MySQL/MariaDB import and configuration switch; keep SQLite independent and retain the source database.
+- Add CLI status, API-key creation, password reset, history cleanup, and database-import commands.
+- Update Bash clients to header authentication and POST creation, environment overrides, error reporting, and optional Wayland/X11/macOS clipboard support. Preserve local client configuration values.
+- Protect configuration, SQLite sidecars, internal directories, scripts, and dotfiles in Apache and the development router. Ignore runtime configuration, databases, and logs in Git.
+- Add isolated integration coverage and replace installation/API documentation with v2 setup and upgrade instructions.

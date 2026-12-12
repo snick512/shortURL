@@ -1,0 +1,40 @@
+{
+    "site": {
+        "name": "shortURL",
+        "base_url": "",
+        "default_theme": "dark"
+    },
+    "generation": {
+        "min_length": 3,
+        "max_length": 6,
+        "alphabet": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        "prefix": "",
+        "allow_custom": true,
+        "deduplicate": false,
+        "redirect_code": 302
+    },
+    "analytics": {
+        "enabled": true,
+        "store_ip": false,
+        "retention_days": 0
+    },
+    "api": {
+        "requests_per_minute": 120,
+        "allow_legacy_get": false
+    },
+    "database": {
+        "driver": "sqlite",
+        "mysql": {
+            "host": "127.0.0.1",
+            "port": 3306,
+            "database": "shorturl",
+            "username": "",
+            "password": ""
+        }
+    },
+    "admin": {
+        "username": "",
+        "password_hash": ""
+    },
+    "secret": ""
+}

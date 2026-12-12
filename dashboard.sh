@@ -1,38 +1,37 @@
-#!/bin/bash
-# dashboard.sh — Terminal client for analytics
+#!/usr/bin/env bash
+# Terminal analytics client. Bearer tokens stay out of query strings.
+set -Eeuo pipefail
 
-API_URL="https://go.tyclifford.com/api.php"
-API_KEY=""
+API_KEY="feQeqI_l0SrpK"
+API_KEY="${SHORTURL_API_KEY:-$API_KEY}"
+API_URL="${SHORTURL_API_URL:-https://go.tyclifford.com/api.php}"
+
+command -v curl >/dev/null || { echo "curl is required." >&2; exit 1; }
+command -v jq >/dev/null || { echo "jq is required." >&2; exit 1; }
+[[ -n "$API_KEY" ]] || { echo "Set SHORTURL_API_KEY to a dashboard API key with stats:read permission." >&2; exit 1; }
+trap 'exit 0' INT TERM
 
 while true; do
-    clear
-    echo "==== Shortener Analytics Dashboard ===="
-    echo "Updated: $(date)"
-    echo
-
-    # Fetch JSON from API
-    RESPONSE=$(curl -s "${API_URL}?key=${API_KEY}")
-
-    # Show total clicks (default 0 if null/missing)
-    TOTAL=$(echo "$RESPONSE" | jq -r '.total // 0')
-    echo "Total Clicks: $TOTAL"
-    echo
-
-    # Top Shorts
-    echo "Top Short Links:"
-    echo "$RESPONSE" | jq -r '.topShorts // [] | .[] | "  \(.short): \(.c)"'
-    echo
-
-    # Top Countries
-    echo "Top Countries:"
-    echo "$RESPONSE" | jq -r '.topCountries // [] | .[] | "  \(.country): \(.c)"'
-    echo
-
-    # Recent Visits (with City, fallback if missing)
-    echo "Recent Visits:"
-    echo "$RESPONSE" | jq -r '.recent // [] | .[] | "  [\(.ts // "-")] \(.short // "-") from \(.city // "Unknown"), \(.country // "??") (\(.ip // "N/A"))"'
-    echo
-
-    # Refresh every 10s
+    [[ -z "${TERM:-}" ]] || clear || true
+    printf 'Shortener Analytics · last 30 days\nUpdated: %s\n\n' "$(date)"
+    if response=$(curl --silent --show-error --fail-with-body --connect-timeout 10 --max-time 30 \
+        --header "Authorization: Bearer $API_KEY" "$API_URL"); then
+        if ! printf '%s' "$response" | jq -e '.success == true' >/dev/null; then
+            echo "API returned an error: $response" >&2
+            exit 1
+        fi
+        printf '%s' "$response" | jq -r '
+            (.data // .) |
+            "Total Clicks: \(.total // 0)\n",
+            "Top Short Links:",
+            (.topShorts[]? | "  \(.short): \(.c)"),
+            "\nTop Countries:",
+            (.topCountries[]? | "  \(.country): \(.c)"),
+            "\nRecent Visits:",
+            (.recent[]? | "  [\(.ts)] /\(.short) from \(.country // "Unknown")")'
+    else
+        printf 'API request failed: %s\n' "$response" >&2
+        exit 1
+    fi
     sleep 10
 done
