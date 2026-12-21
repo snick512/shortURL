@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add current-interface README screenshots and a captioned video walkthrough for automatic and custom URL creation, using isolated demonstration data. Keep the product tour above the expandable technical guide.
+- Add an optional custom short-name field to the Chrome popup for current-page and pasted-URL creation. Validate names before page access, use the API's `short` field, explain collisions/reserved/disabled names, and keep names out of persistent extension storage. Bump the extension to 1.1.0.
+- Add a standalone Manifest V3 Chrome extension under `extensions/chrome/`, with right-click commands to shorten/copy a hyperlink or the whole page, plus a toolbar action and manually entered URLs.
+- Use the existing POST API with a dedicated `links:write` Bearer key, query/pretty/compatibility endpoints, configured-server host permission, and clipboard compatibility support.
+- Keep page reads and API calls behind explicit copy commands. Include no content scripts, navigation observation, browsing-history collection, synced credentials, or URL history. Store connection settings locally and provide connection removal and privacy documentation.
+- Add automated privacy/workflow checks and isolated tests against the real PHP API. Keep the extension directory private when deploying the PHP site.
+
 ## 2.1.0 — 2026-12-20
 
 - Add a dedicated installer with PHP/SQLite/session and write-permission checks, a compact site/account form, and live appearance preview. Setup works without JavaScript.

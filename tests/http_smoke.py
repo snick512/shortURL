@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix='shorturl-http-') as directory:
             before = (work / 'config.json').read_text()
             status, headers, _ = send('/install.php')
             check(status == 303 and headers['Location'] == base + '/dashboard.php' and (work / 'config.json').read_text() == before, 'Installer locks after completion')
-            for path in ['/config.json', '/storage/shorturl.sqlite', '/app/installer.php']:
+            for path in ['/config.json', '/storage/shorturl.sqlite', '/app/installer.php', '/extensions/chrome/background.js']:
                 status, _, _ = send(path)
                 check(status == 403, f'Private file blocked: {path}')
             guest = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))

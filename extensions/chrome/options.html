@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>shortURL · Connection settings</title><link rel="stylesheet" href="ui.css">
+  <script src="shared.js" defer></script><script src="options.js" defer></script>
+</head>
+<body class="options-page">
+<main class="settings-shell">
+  <header class="brand"><img src="icons/icon48.png" width="40" height="40" alt=""><div><strong>shortURL<span class="accent">.</span></strong><span class="small muted">Connection settings</span></div></header>
+  <h1>Your links, on your server.</h1>
+  <p class="muted intro">Connect once, then right-click a link or page and choose shortURL to copy a short address.</p>
+  <form id="settings-form" class="card stack">
+    <label for="endpoint">shortURL address</label>
+    <input id="endpoint" type="url" required placeholder="https://go.example.com" maxlength="8192" autocomplete="url" spellcheck="false">
+    <p class="hint">Your site address works, including a subdirectory. You may also enter api.php?resource=links, url.php, or api/v1/links. Use HTTPS; localhost and 127.0.0.1 also support HTTP for development.</p>
+    <label for="api-key">API key</label>
+    <input id="api-key" type="password" required maxlength="512" autocomplete="off" placeholder="Paste a key with links:write permission" spellcheck="false">
+    <label class="check-label"><input id="show-key" type="checkbox"> Show API key</label>
+    <p class="hint">Create a key in your shortURL dashboard under API keys. Enable <strong>Manage links</strong>; read access to links and statistics is not needed.</p>
+    <label for="theme">Appearance</label>
+    <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <p id="save-status" class="status" role="status" aria-live="polite"></p>
+    <div class="actions"><button type="submit" id="save" class="button primary">Save connection</button><button type="button" id="forget" class="button secondary">Forget connection</button></div>
+  </form>
+  <section class="card privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Privacy starts with doing less.</h2>
+    <ul>
+      <li>No page scans, navigation listeners, content scripts, or browsing-history collection.</li>
+      <li>Opening the popup or saving settings does not read the current page or contact your API.</li>
+      <li>Choosing a copy command sends only the destination URL and any custom short name you entered to your configured server. A selected text URL is used only for Copy selected URL. Titles, page contents, unrelated text, and the referring page are not sent.</li>
+      <li>Your server address, API key, and appearance are saved in this Chrome profile, without Chrome Sync. Chrome extension storage is not a password vault; use a dedicated, revocable key.</li>
+      <li>Shortening intentionally creates a link record on your server. That server’s storage and retention settings apply.</li>
+    </ul>
+    <p class="hint">Chrome asks for access to the API server host when you save. The extension does not request permanent access to the sites you browse. Clipboard access writes the resulting short URL; it never reads your clipboard.</p>
+  </section>
+  <p class="hint">For a link: right-click → shortURL → Copy link URL. For the whole page: right-click → shortURL → Copy page URL.</p>
+</main>
+</body>
+</html>

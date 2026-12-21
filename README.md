@@ -6,7 +6,21 @@ Turn a long web address into a link people can remember. Share it under your own
 
 **Built for creators, community projects, businesses, and anyone who wants to own the links they share.**
 
-[Explore the features](#a-better-home-for-every-link) · [Installer](#get-started) · [Read more: installation & API](#read-more) · [Changelog](CHANGELOG.md)
+[Watch the quick demo](#see-it-in-action) · [Explore the features](#a-better-home-for-every-link) · [Installer](#get-started) · [Read more: installation & API](#read-more) · [Changelog](CHANGELOG.md)
+
+## See it in action
+
+**Paste a destination. Get a short link. Make it yours when you want to.**
+
+[![Watch shortURL create an automatic short link and a custom /listen link.](docs/media/create-links-poster.jpg)](docs/media/create-links.mp4)
+
+[Watch or download the 36-second walkthrough (MP4)](docs/media/create-links.mp4) · [Captions (WebVTT)](docs/media/create-links.vtt) · [Text walkthrough](docs/media/README.md#video-transcript)
+
+1. Paste a **Destination URL** and choose **Shorten link** to generate an address automatically.
+2. For a memorable address, expand **Custom name, title, or expiry**, enter a **Custom short name** such as `listen`, then choose **Shorten link**.
+3. Choose **Copy link** to share the result. Both links appear in your searchable library.
+
+The screenshots and video use an isolated demonstration installation with example destinations and sample click data.
 
 ## A better home for every link
 
@@ -14,11 +28,13 @@ Turn a long web address into a link people can remember. Share it under your own
 
 Give your podcast, event, article, or storefront a short name that makes sense. Choose a custom address such as `go.example.com/listen`, or let shortURL create one for you. Add a title so you can find it again later.
 
+![The shortURL creation form expanded to show a custom short name and optional title, with the new /listen link ready to copy.](docs/media/custom-url.jpg)
+
 ### Keep control after you share
 
 Correct a destination without replacing the short link you already published. Enable or disable a link, schedule its expiration, and copy its address when you're ready to share it again. Search and filter your library instead of hunting through old posts.
 
-<!-- Current-interface screenshot: link library and creation controls. -->
+![The shortURL Links dashboard with a destination field, link totals, and a searchable library of example links with copy, statistics, edit, and status controls.](docs/media/dashboard.jpg)
 
 ### See which links make connections
 
@@ -26,19 +42,25 @@ Follow clicks over time, discover your most-used links, and see which sites send
 
 **Click tracking stays on your server.** New visitor IP addresses are omitted by default, and tracking works without an external analytics service.
 
-<!-- Current-interface screenshot: analytics with clearly labeled demo data. -->
+![The Statistics dashboard showing sample click totals, estimated unique visitors, a daily chart, top links, and referring sites.](docs/media/statistics.jpg)
 
 ### Spend less time repeating yourself
 
 Paste up to **100 destinations** into bulk creation, or connect your own scripts and applications through the API. Give each integration its own named key and permissions, then revoke access from the dashboard whenever you need to.
 
-<!-- Current-interface screenshot: API and access controls without exposed tokens. -->
+![The API keys screen with named demo integrations, permission checkboxes, and revocation controls. No complete API tokens are displayed.](docs/media/api-keys.jpg)
+
+### Copy a short link straight from Chrome
+
+Right-click a hyperlink or web page and choose **shortURL → Copy link URL** or **Copy page URL**. Use the toolbar popup to choose an optional custom short name, such as `listen`. The optional Chrome extension connects to your own API and copies the result. It reads a page address only after you choose to copy it, with no navigation tracking or browsing-history collection.
+
+[Install the Chrome extension](extensions/chrome/README.md) · [Extension privacy](extensions/chrome/PRIVACY.md)
 
 ### Make the workspace yours
 
 Choose how short names look, set your defaults, and decide how much click history to keep. Work in a dark neon interface or switch to light mode. Manage these choices from Settings, with an editable configuration file available when you want it.
 
-<!-- Current-interface screenshot: URL-generation settings. -->
+![The URL generation settings with minimum and maximum lengths, character alphabet, prefix, redirect code, and controls for custom names and duplicate destinations.](docs/media/settings.jpg)
 
 | What you need | What shortURL gives you |
 | --- | --- |
@@ -54,6 +76,8 @@ Choose how short names look, set your defaults, and decide how much click histor
 1. **Put shortURL on your PHP hosting.** Use a domain or subdomain you want people to recognize.
 2. **Open your shortURL website.** The installer appears automatically. Enter your site address, create your administrator account, and choose dark or light mode.
 3. **Create, copy, and share.** Setup opens the admin dashboard, ready for your first link. Optional link details, API examples, and database migration controls expand when needed.
+
+![The shortURL installer with server readiness checks and fields for the site address, administrator account, and appearance.](docs/media/installer.jpg)
 
 Already using the original shortURL? The upgrade imports existing links and click history while retaining the source files. Follow the upgrade instructions below before replacing a live installation.
 
@@ -116,7 +140,7 @@ php -S 127.0.0.1:8080 router.php
 
 Open `http://127.0.0.1:8080/` to start the installer. Always provide `router.php` to the development server; it protects private files as well as routing short links. PHP's built-in server is for development only.
 
-For web servers that ignore `.htaccess`, explicitly block `app/`, `storage/`, `bin/`, `tests/`, `backups/`, dotfiles, all JSON/configuration files, database files and sidecars, shell scripts, and `router.php`. Route `/api/v1/...` to `api.php?route=...`, and a single short-name path to `index.php?short=...`. Query-style API endpoints and `index.php?short=name` work without rewriting. Do not deploy on a server that serves private files directly.
+For web servers that ignore `.htaccess`, explicitly block `app/`, `storage/`, `bin/`, `tests/`, `extensions/`, `backups/`, dotfiles, all JSON/configuration files, database files and sidecars, shell scripts, and `router.php`. Route `/api/v1/...` to `api.php?route=...`, and a single short-name path to `index.php?short=...`. Query-style API endpoints and `index.php?short=name` work without rewriting. Do not deploy on a server that serves private files directly.
 
 ### Dashboard
 
@@ -330,6 +354,8 @@ For a live SQLite backup, use SQLite's backup API / `.backup` command, or stop P
 | `api.php`, `url.php` | Versioned/query API and compatibility creation alias. |
 | `app/` | Shared configuration, database/migration, authentication, installation, links, analytics, HTTP, and settings modules. |
 | `assets/` | Local CSS, JavaScript, and SVG icons. |
+| `docs/media/` | Product screenshots, URL-creation video, captions, and a text walkthrough. |
+| `extensions/chrome/` | Standalone Chrome extension, connection UI, icons, privacy information, and tests. |
 | `config.example.json` | Tracked settings template. |
 | `config.json` | Private runtime website configuration. |
 | `storage/shorturl.sqlite` | Links, visits, API keys, limits, and request records. |

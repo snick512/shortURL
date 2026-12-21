@@ -11,7 +11,7 @@ RewriteEngine On
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-RewriteRule ^(?:app|storage|bin|tests|backups|\.git|\.agents|\.codex)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:app|storage|bin|tests|extensions|backups|\.git|\.agents|\.codex)(?:/|$) - [F,L,NC]
 RewriteRule (^|/)\. - [F,L]
 RewriteRule ^(?:config(?:\.example)?\.json.*|urls\.json.*|visits\.sqlite.*)$ - [F,L,NC]
 RewriteRule ^router\.php$ - [F,L]

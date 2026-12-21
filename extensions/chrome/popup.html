@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>shortURL</title><link rel="stylesheet" href="ui.css">
+  <script src="shared.js" defer></script><script src="popup.js" defer></script>
+</head>
+<body class="popup">
+  <header class="brand"><img src="icons/icon32.png" width="32" height="32" alt=""><div><strong>shortURL<span class="accent">.</span></strong><span class="small muted" id="server-label">Your links. Your server.</span></div></header>
+  <main>
+    <div id="setup-note" class="notice" hidden>Connect your shortURL server and API key to get started.</div>
+    <div class="custom-name">
+      <label for="custom-short">Custom short name <span class="muted small">optional</span></label>
+      <input id="custom-short" type="text" placeholder="e.g. listen" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="custom-hint">
+      <p id="custom-hint" class="hint">Letters, numbers, - or _. Leave blank for an automatic name. Applies to either copy button.</p>
+    </div>
+    <button id="copy-page" class="button primary full" type="button" disabled>Copy current page <span aria-hidden="true">↗</span></button>
+    <p class="hint">The page URL is read only when you press this button.</p>
+    <form id="url-form" class="stack">
+      <label for="destination">Or paste a link</label>
+      <input id="destination" name="url" type="url" placeholder="https://example.com/your-link" maxlength="8192" required autocomplete="off" spellcheck="false">
+      <button id="copy-entered" class="button secondary full" type="submit" disabled>Shorten &amp; copy</button>
+    </form>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <section id="result" class="result" aria-label="Created short link" hidden>
+      <label for="short-url">Your short link</label>
+      <div class="copy-row"><input id="short-url" readonly spellcheck="false"><button type="button" id="copy-again" class="button secondary">Copy</button></div>
+    </section>
+  </main>
+  <footer><button id="options" type="button" class="text-button">Connection settings</button><p class="hint">Only the chosen URL and optional short name are sent to your server. No browsing history is kept.</p></footer>
+</body>
+</html>
