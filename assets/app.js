@@ -11,7 +11,7 @@
   let settings;
   let currentView = document.body.dataset.view;
   const state = {page: 1, pages: 1, links: new Map(), statsLink: null, request: 0};
-  const names = {links: 'Your links', stats: 'Analytics', api: 'API & access', settings: 'Settings'};
+  const names = {links: 'Links', stats: 'Statistics', api: 'API keys', settings: 'Settings'};
 
   function savedTheme() { try { return localStorage.getItem('shorturl-theme'); } catch { return null; } }
   const theme = savedTheme();
@@ -60,6 +60,10 @@
     } else toast(error.message, true);
   }
   function submit(form, handler) {
+    form.addEventListener('invalid', event => {
+      const details = event.target.closest('details');
+      if (details) details.open = true;
+    }, true);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const button = $('button[type="submit"]', form);
@@ -222,7 +226,7 @@
     $('#stats-clicks').textContent = number(data.summary.total_clicks);
     $('#stats-unique').textContent = number(data.summary.unique_visitors);
     $('#stats-today').textContent = number(data.summary.clicks_today);
-    $('#stats-subtitle').textContent = data.link ? `Activity for /${data.link.short}` : 'A closer look at where your links go.';
+    $('#stats-subtitle').textContent = data.link ? `Activity for /${data.link.short}` : 'Clicks and recent activity for your short links.';
     $('#clear-stats-filter').hidden = !state.statsLink;
     renderChart(data.daily);
     rankList('#top-links',data.topShorts,'short'); rankList('#top-countries',data.topCountries,'country'); rankList('#top-referrers',data.referrers,'referrer');

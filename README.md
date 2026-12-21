@@ -6,7 +6,7 @@ Turn a long web address into a link people can remember. Share it under your own
 
 **Built for creators, community projects, businesses, and anyone who wants to own the links they share.**
 
-[Explore the features](#a-better-home-for-every-link) · [Get started](#get-started) · [Read more: installation & API](#read-more) · [Changelog](CHANGELOG.md)
+[Explore the features](#a-better-home-for-every-link) · [Installer](#get-started) · [Read more: installation & API](#read-more) · [Changelog](CHANGELOG.md)
 
 ## A better home for every link
 
@@ -52,8 +52,8 @@ Choose how short names look, set your defaults, and decide how much click histor
 ## Get started
 
 1. **Put shortURL on your PHP hosting.** Use a domain or subdomain you want people to recognize.
-2. **Open `dashboard.php`.** Create your administrator account and set your public short-link address.
-3. **Create, copy, and share.** Start with one destination, paste a batch, or connect an integration.
+2. **Open your shortURL website.** The installer appears automatically. Enter your site address, create your administrator account, and choose dark or light mode.
+3. **Create, copy, and share.** Setup opens the admin dashboard, ready for your first link. Optional link details, API examples, and database migration controls expand when needed.
 
 Already using the original shortURL? The upgrade imports existing links and click history while retaining the source files. Follow the upgrade instructions below before replacing a live installation.
 
@@ -67,6 +67,13 @@ The complete installation guide, API examples, configuration reference, and upgr
 **PHP 8.2+ · SQLite by default · JSON website settings · optional MySQL / MariaDB.** No Composer, npm, CDN, or external tracking service is required to run shortURL.
 
 [Install](#install) · [Dashboard controls](#dashboard) · [API quick start](#api-quick-start) · [Configuration](#configuration) · [Upgrade](#upgrading-from-the-original-version) · [Database import](#optional-mysql--mariadb) · [Maintenance](#shell-clients-and-maintenance) · [Verification](#verification)
+
+### What changed in v2.1
+
+- A dedicated **`install.php`** creates `config.json`, initializes SQLite, imports legacy data, and signs you into the admin dashboard.
+- The installer checks PHP, SQLite, sessions, configuration, and write permissions before enabling setup. It works without JavaScript and explains failures on the same screen.
+- Completed installations redirect the installer to the dashboard. Existing v2 configurations continue working without running setup again.
+- The dashboard starts with a destination field and a searchable link library. Custom names, titles, expiry, API examples, password changes, and MySQL options are expandable.
 
 ### What changed in v2
 
@@ -91,8 +98,13 @@ Requirements:
 1. Copy this repository to your PHP website directory.
 2. Allow the PHP service account to write to **`storage/`** and create **`config.json`** in the project directory. Keep ownership limited to your account and the PHP service; do not use world-writable permissions.
 3. For Apache, enable `.htaccess` overrides for rewrite rules, `Options`, and access controls. The included rules deny access to configuration, databases and sidecars, scripts, internal code, tests, backups, and dotfiles. Directory listing is disabled.
-4. Open **`https://your-domain/dashboard.php`**. Set your public base URL, administrator username, and a password of 12–72 bytes. The setup creates a private `config.json` atomically and signs you in. Complete setup before exposing a fresh installation to the public.
-5. Create your first link. Open **API & access** to generate a token for your scripts.
+4. Open **`https://your-domain/`**. A fresh installation redirects to **`install.php`**; you can open that file directly too. Review the server checks, then enter your site name, public address, administrator username, password (12–72 bytes), and appearance.
+5. Select **Install & open dashboard**. The installer prepares SQLite and imports any legacy data, then atomically writes a private `config.json`, signs you in, and opens the admin dashboard. You do not need to create a database or edit JSON by hand. Complete setup before exposing a fresh installation to the public.
+6. Create your first link. Open **API keys** to generate a token for your scripts.
+
+No configuration or link database is created merely by viewing the installer. An incomplete or failed installation can be retried; the configuration is published only after storage is ready. Once `config.json` contains a completed administrator setup, the installer redirects to the dashboard and cannot overwrite it. Existing v2 installations skip setup automatically.
+
+If a requirement fails, the setup screen explains which PHP extension or folder permission needs attention. Invalid existing JSON is preserved for repair. If a legacy import fails, correct the source file and submit setup again; imported history is not duplicated. Password recovery uses `php bin/console.php password:reset`, rather than reinstalling.
 
 The base URL may include a subdirectory, for example `https://example.com/go`. Use your actual public HTTPS URL behind a reverse proxy. The application deliberately does not infer HTTPS or visitor IP addresses from untrusted forwarded headers.
 
@@ -102,17 +114,17 @@ For local development:
 php -S 127.0.0.1:8080 router.php
 ```
 
-Open `http://127.0.0.1:8080/dashboard.php`. Always provide `router.php` to the development server; it protects private files as well as routing short links. PHP's built-in server is for development only.
+Open `http://127.0.0.1:8080/` to start the installer. Always provide `router.php` to the development server; it protects private files as well as routing short links. PHP's built-in server is for development only.
 
 For web servers that ignore `.htaccess`, explicitly block `app/`, `storage/`, `bin/`, `tests/`, `backups/`, dotfiles, all JSON/configuration files, database files and sidecars, shell scripts, and `router.php`. Route `/api/v1/...` to `api.php?route=...`, and a single short-name path to `index.php?short=...`. Query-style API endpoints and `index.php?short=name` work without rewriting. Do not deploy on a server that serves private files directly.
 
 ### Dashboard
 
-- **Your links:** create a link with an optional short name, title, and UTC expiration. Search the library by short name, destination, or title; filter by status and sort by creation date, name, or click count. Row controls copy, inspect analytics, edit, enable/disable, and delete. Short names stay immutable so published URLs remain stable.
+- **Links:** paste a destination to create a short link. Expand **Custom name, title, or expiry** for optional fields. Search the library by short name, destination, or title; filter by status and sort by creation date, name, or click count. Row controls copy, inspect analytics, edit, enable/disable, and delete. Short names stay immutable so published URLs remain stable.
 - **Bulk create:** paste one destination per line, up to 100. Each result reports its source line; invalid entries remain available for correction.
-- **Analytics:** choose 7, 30, 90, or 365 days, or open a link's own report. The chart has an accessible daily-data table. All report dates use UTC.
-- **API & access:** create named tokens with read-links, manage-links, and/or read-stats permissions. A token is shown once; revoke it to stop access immediately.
-- **Settings:** edit generation rules, defaults, tracking, API compatibility and rate limits, site identity, database details, or your password. Changes save to JSON; private secrets are omitted from read responses.
+- **Statistics:** choose 7, 30, 90, or 365 days, or open a link's own report. The chart has an accessible daily-data table. All report dates use UTC.
+- **API keys:** create named tokens with read-links, manage-links, and/or read-stats permissions. A token is shown once; revoke it to stop access immediately.
+- **Settings:** edit generation rules, defaults, tracking, API compatibility and rate limits, and site identity. Database migration and password changes are in expandable sections. Changes save to JSON; private secrets are omitted from read responses.
 
 Disabled and expired links return **410 Gone**. Missing or deleted links return **404**. A HEAD request redirects without counting as a click. Deleting a link preserves its historical clicks. Click totals reflect retained history, so enabling retention can lower those totals.
 
@@ -237,7 +249,7 @@ The configurable API limit defaults to 120 requests per key per minute. Administ
 
 ### Configuration
 
-`config.example.json` defines all defaults. First-run setup creates the runtime **`config.json`**, which is ignored by Git. Direct JSON edits take effect on the next request; maintain valid types and keep the administrator hash and secret. Use the dashboard or CLI to change a password rather than placing plaintext credentials in JSON.
+`config.example.json` defines all defaults. The installer creates the runtime **`config.json`**, which is ignored by Git. Direct JSON edits take effect on the next request; maintain valid types and keep the administrator hash and secret. Use the dashboard or CLI to change a password rather than placing plaintext credentials in JSON.
 
 | Section | Settings |
 | --- | --- |
@@ -266,8 +278,8 @@ Set those variables in your PHP service environment for production. Both parent 
 
 1. Back up the whole installation, especially **`urls.json`**, **`visits.sqlite`**, and any local script settings.
 2. Briefly stop writes on the old deployment while replacing its code. Put both original data files in the installation root **before the first request** to the new code (or set `SHORTURL_LEGACY_DIR`).
-3. Open `dashboard.php`. On the first database connection, v2 imports valid HTTP(S) links and all existing visits into `storage/shorturl.sqlite` in one transaction. The import marker prevents duplicate history. `php bin/console.php status` reports imported and skipped-link counts. Invalid destinations are skipped; malformed source files abort the import and leave it retryable.
-4. Complete administrator setup with the same public short-link domain so existing published links continue to resolve.
+3. Open your site or `install.php` and complete the setup form. Before saving configuration, the installer imports valid HTTP(S) links and all existing visits into `storage/shorturl.sqlite` in one transaction. The import marker prevents duplicate history. `php bin/console.php status` reports imported and skipped-link counts. Invalid destinations are skipped; malformed source files abort the import and leave it retryable.
+4. Use the same public short-link domain in the installer so existing published links continue to resolve after setup.
 5. Create fresh API keys. Existing hard-coded server keys are not imported. Update clients to Bearer headers and POST creation.
 6. Keep the original files as private backups until satisfied. They are no longer used after import.
 
@@ -280,7 +292,7 @@ If the first import ran before source files were copied, restore your pre-upgrad
 SQLite is the default and needs no MySQL components. To move all application data:
 
 1. Create an **empty dedicated** MySQL / MariaDB database and install PHP's optional `pdo_mysql` extension.
-2. Enter host, port, database name, username, and password in **Settings → Database**, then save settings. A blank password field retains the saved password.
+2. Enter host, port, database name, username, and password in **Settings → Optional database migration**, then save settings. A blank password field retains the saved password.
 3. Choose **Import SQLite & switch to MySQL**, or run `php bin/console.php migrate:mysql`.
 4. The importer checks that target tables contain no data, copies links, visits (including imported legacy history), API keys, rate limits, idempotency records, and metadata, then switches the JSON driver setting. SQLite is retained. Concurrent SQLite writers are serialized during the copy; queued API mutations detect the switch and can be retried. For a large history, use the CLI to avoid web-proxy timeouts.
 
@@ -313,9 +325,10 @@ For a live SQLite backup, use SQLite's backup API / `.backup` command, or stop P
 | Path | Purpose |
 | --- | --- |
 | `index.php` | Resolve and track short links. |
-| `dashboard.php` | Administrator setup, sign-in, and management UI. |
+| `install.php` | First-run setup, requirements checks, configuration creation, and administrator handoff. |
+| `dashboard.php` | Administrator sign-in and link management. |
 | `api.php`, `url.php` | Versioned/query API and compatibility creation alias. |
-| `app/` | Shared configuration, database/migration, authentication, links, analytics, HTTP, and settings modules. |
+| `app/` | Shared configuration, database/migration, authentication, installation, links, analytics, HTTP, and settings modules. |
 | `assets/` | Local CSS, JavaScript, and SVG icons. |
 | `config.example.json` | Tracked settings template. |
 | `config.json` | Private runtime website configuration. |
@@ -331,9 +344,10 @@ For a live SQLite backup, use SQLite's backup API / `.backup` command, or stop P
 find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
 bash -n urlgen.sh dashboard.sh
 python3 tests/integration.py
+python3 tests/http_smoke.py
 ```
 
-The dependency-free integration suite uses temporary SQLite databases and individual PHP entrypoint processes. It covers setup and sign-in, migration and source preservation, authorization and CSRF, scoped/hashed/revoked tokens, validation, concurrent name collisions, idempotency, search, pagination, editing, expiry, tracking and privacy, bulk partial failures, compatibility, JSON settings, rate limits, and protected development routes. It does not validate real HTTP headers, Apache rewrites, browser rendering, or a live MySQL server; check those on your deployment.
+The dependency-free integration suite uses temporary SQLite databases and individual PHP entrypoint processes. It covers installer requirements and retry recovery, configuration lockout, subdirectory setup, sign-in, migration and source preservation, authorization and CSRF, scoped/hashed/revoked tokens, validation, concurrent name collisions, idempotency, search, pagination, editing, expiry, tracking and privacy, bulk partial failures, compatibility, JSON settings, rate limits, and protected development routes. The separate HTTP smoke suite starts an isolated temporary PHP server and checks real redirects, cookies, installer completion, API creation, tracking, and private-file protection. It requires local listening sockets. Neither suite validates Apache configuration, visual browser rendering, or a live MySQL server; check those on your deployment.
 
 </details>
 

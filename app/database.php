@@ -13,9 +13,7 @@ function connect_database(array $settings): \PDO
         $pdo = new \PDO("mysql:host={$m['host']};port={$m['port']};dbname={$m['database']};charset=utf8mb4", $m['username'], $m['password']);
         $pdo->setAttribute(\PDO::ATTR_EMULATE_PREPARES, false);
     } else {
-        if (!is_dir(storage_path()) && !mkdir(storage_path(), 0700, true) && !is_dir(storage_path())) {
-            throw new \RuntimeException('Cannot create storage directory.');
-        }
+        ensure_storage_directory();
         $pdo = new \PDO('sqlite:' . storage_path() . '/shorturl.sqlite');
         $pdo->exec('PRAGMA busy_timeout = 10000');
         $pdo->exec('PRAGMA journal_mode = WAL');

@@ -22,7 +22,7 @@ if ($path === '/' || $path === '/index.php' || preg_match('#\A/([A-Za-z0-9_-]+)/
     require __DIR__ . '/index.php';
     return true;
 }
-$public = ['/api.php', '/url.php', '/dashboard.php'];
+$public = ['/api.php', '/url.php', '/dashboard.php', '/install.php'];
 if (in_array($path, $public, true) || preg_match('#\A/assets/[A-Za-z0-9._-]+\.(?:css|js|svg)\z#', $path)) {
     return false;
 }

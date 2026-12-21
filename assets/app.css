@@ -1894,3 +1894,118 @@ dialog::backdrop {
     scroll-behavior:auto!important;
   }
 }
+
+/* Keep everyday link management compact; expand optional controls as needed. */
+.simplified-footer {
+  margin-top: auto;
+}
+
+.links-overview {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.links-overview .metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 15px 20px;
+}
+
+.links-overview .metric-label {
+  gap: 12px;
+}
+
+.links-overview .metric strong {
+  font-size: 24px;
+  margin: 0;
+  letter-spacing: -.6px;
+}
+
+.links-overview .metric::after {
+  display: none;
+}
+
+.create-details > summary {
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.create-details[open] > summary {
+  margin-bottom: 17px;
+}
+
+.advanced-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.advanced-panel > summary {
+  padding: 18px 23px;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.advanced-panel > .card {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.api-guide > .docs-grid {
+  padding: 0 20px 20px;
+}
+
+.api-guide .docs {
+  background: var(--field);
+}
+
+@media (max-width: 640px) {
+  .links-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .links-overview .metric:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .links-overview .metric {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 12px;
+  }
+
+  .links-overview .metric-label .icon,
+  .links-overview .metric-label .live-dot {
+    display: none;
+  }
+
+  .links-overview .metric-label {
+    font-size: 8px;
+  }
+
+  .advanced-panel > summary {
+    padding: 17px 20px;
+  }
+
+  .api-guide > .docs-grid {
+    padding: 0 15px 15px;
+  }
+}
+
+@media (max-width: 400px) {
+  .nav-link {
+    gap: 6px;
+    padding: 8px 7px;
+    font-size: 9px;
+  }
+}

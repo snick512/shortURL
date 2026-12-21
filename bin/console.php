@@ -12,8 +12,15 @@ require __DIR__ . '/../app/settings.php';
 
 try {
     $command = $argv[1] ?? 'help';
+    if (in_array($command, ['key:create', 'password:reset', 'migrate:mysql', 'cleanup'], true) && !configured()) {
+        throw new \RuntimeException('Open install.php to complete installation first.');
+    }
     switch ($command) {
         case 'status':
+            if (!configured()) {
+                echo json_encode(['version' => VERSION, 'configured' => false, 'next_step' => 'Open install.php to install shortURL.'], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
+                break;
+            }
             $pdo = db();
             echo json_encode([
                 'version' => VERSION, 'configured' => configured(), 'driver' => config()['database']['driver'],
@@ -23,9 +30,6 @@ try {
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
             break;
         case 'key:create':
-            if (!configured()) {
-                throw new \RuntimeException('Finish administrator setup in dashboard.php first.');
-            }
             $input = ['name' => $argv[2] ?? '', 'scopes' => explode(',', $argv[3] ?? 'links:read,links:write,stats:read')];
             $key = write_transaction(db(), function () use ($input): array {
                 ensure_database_current();
@@ -34,9 +38,6 @@ try {
             echo "Save this token; it will not be shown again:\n" . $key['token'] . "\n";
             break;
         case 'password:reset':
-            if (!configured()) {
-                throw new \RuntimeException('Finish administrator setup in dashboard.php first.');
-            }
             if (function_exists('stream_isatty') && stream_isatty(STDIN)) {
                 fwrite(STDERR, "Enter a new password (12–72 bytes). Input is visible; you may also pipe it on stdin:\n");
             }

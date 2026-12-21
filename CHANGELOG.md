@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0 — 2026-12-20
+
+- Add a dedicated installer with PHP/SQLite/session and write-permission checks, a compact site/account form, and live appearance preview. Setup works without JavaScript.
+- Route fresh or incomplete installations to `install.php`. Create configuration and initialize link storage only when setup is submitted successfully; display actionable errors and preserve existing data when setup fails.
+- Save `config.json` atomically after storage and any legacy import are ready, then sign the administrator in and open the dashboard. Completed configurations prevent reinstallation, including competing setup requests.
+- Simplify dashboard navigation to Links, Statistics, API keys, and Settings. Keep URL creation prominent and move optional link fields, API examples, database migration, and password changes into expandable sections.
+- Keep existing v2 configurations, URLs, analytics, API clients, SQLite storage, and optional MySQL migration compatible.
+- Keep pre-install CLI status from creating a database, and direct maintenance commands to complete installation first.
+- Extend integration coverage for installer routing, validation, configuration protection, missing extensions, storage problems, malformed configuration, failed import recovery, and subdirectory paths. Add an isolated real HTTP smoke test for cookies and the complete installation-to-link workflow.
+- Update installation and upgrade instructions for the installer-first flow.
+
 ## 2.0.0 — 2026-12-12
 
 - Replace JSON link mappings with indexed SQLite link storage. Keep website configuration in editable JSON, with validation and atomic writes.

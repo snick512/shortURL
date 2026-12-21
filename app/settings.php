@@ -5,7 +5,7 @@ namespace ShortURL;
 
 function with_config_lock(callable $callback): mixed
 {
-    db();
+    ensure_storage_directory();
     $handle = fopen(storage_path() . '/config.lock', 'c');
     if ($handle === false || !flock($handle, LOCK_EX)) {
         throw new \RuntimeException('Cannot lock configuration.');

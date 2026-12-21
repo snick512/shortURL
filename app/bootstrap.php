@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace ShortURL;
 
 const ROOT = __DIR__ . '/..';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/config.php';

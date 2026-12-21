@@ -8,7 +8,7 @@ function validate_short(string $short): void
     if (!preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $short)) {
         fail(422, 'invalid_short', 'Short names must contain 1–64 letters, digits, hyphens, or underscores.');
     }
-    $reserved = ['api', 'v1', 'app', 'assets', 'bin', 'storage', 'tests', 'config', 'setup', 'login', 'logout', 'dashboard', 'index', 'url', 'router', 'favicon', 'robots'];
+    $reserved = ['api', 'v1', 'app', 'assets', 'bin', 'storage', 'tests', 'config', 'setup', 'install', 'login', 'logout', 'dashboard', 'index', 'url', 'router', 'favicon', 'robots'];
     if (in_array(strtolower($short), $reserved, true) || file_exists(ROOT . '/' . $short)) {
         fail(422, 'reserved_short', 'That short name is reserved. Choose another.');
     }

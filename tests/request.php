@@ -1,6 +1,18 @@
 <?php
 declare(strict_types=1);
 
+namespace ShortURL {
+    // Record the same headers sent by the entrypoints so redirect destinations
+    // can be checked even when the test process has no HTTP transport.
+    function header(string $value, bool $replace = true, int $responseCode = 0): void
+    {
+        $GLOBALS['test_headers'][] = $value;
+        \header($value, $replace, $responseCode);
+    }
+}
+
+namespace {
+
 // Exercise entrypoints in a separate PHP process without requiring a listening
 // socket. HTTP status is reported at shutdown; headers need a real web server.
 $request = json_decode(stream_get_contents(STDIN), true, 64, JSON_THROW_ON_ERROR);
@@ -8,10 +20,10 @@ $root = dirname(__DIR__);
 $_SERVER = [
     'REQUEST_METHOD' => $request['method'] ?? 'GET',
     'HTTP_HOST' => 'short.example.test',
-    'SCRIPT_NAME' => '/' . ($request['script'] ?? 'api.php'),
+    'SCRIPT_NAME' => $request['script_name'] ?? '/' . ($request['script'] ?? 'api.php'),
     'REMOTE_ADDR' => $request['ip'] ?? '203.0.113.9',
     'HTTP_USER_AGENT' => 'shortURL integration tests',
-    'HTTPS' => 'on',
+    'HTTPS' => ($request['https'] ?? true) ? 'on' : 'off',
 ];
 foreach ($request['headers'] ?? [] as $name => $value) {
     $_SERVER['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
@@ -42,14 +54,16 @@ if (isset($request['body']) || isset($request['raw_body'])) {
 register_shutdown_function(function (): void {
     fwrite(STDERR, "\nTEST_META:" . json_encode([
         'status' => http_response_code() ?: 200,
-        'session' => session_id(),
+        'session' => function_exists('session_id') ? session_id() : '',
         'csrf' => $_SESSION['csrf'] ?? null,
+        'headers' => $GLOBALS['test_headers'] ?? [],
     ], JSON_THROW_ON_ERROR) . "\n");
 });
-if (!in_array($request['script'] ?? 'api.php', ['api.php', 'url.php', 'index.php', 'dashboard.php', 'router.php'], true)) {
+if (!in_array($request['script'] ?? 'api.php', ['api.php', 'url.php', 'index.php', 'dashboard.php', 'install.php', 'router.php'], true)) {
     throw new RuntimeException('Invalid test entrypoint.');
 }
 if (isset($request['uri'])) {
     $_SERVER['REQUEST_URI'] = $request['uri'];
 }
 require $root . '/' . ($request['script'] ?? 'api.php');
+}

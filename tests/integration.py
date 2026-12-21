@@ -40,24 +40,25 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     legacy.close()
 
     def request(script='api.php', method='GET', query=None, body=None, form=None,
-                token=None, session=None, csrf=None, raw_body=None, extra_headers=None, uri=None):
+                token=None, session=None, csrf=None, raw_body=None, extra_headers=None, uri=None,
+                script_name=None, php_options=None):
         headers = extra_headers or {}
         if token:
             headers['Authorization'] = f'Bearer {token}'
         if csrf:
             headers['X-CSRF-Token'] = csrf
         payload = {'script': script, 'method': method, 'query': query or {}, 'headers': headers}
-        for key, value in [('body', body), ('form', form), ('session', session), ('raw_body', raw_body), ('uri', uri)]:
+        for key, value in [('body', body), ('form', form), ('session', session), ('raw_body', raw_body), ('uri', uri), ('script_name', script_name)]:
             if value is not None:
                 payload[key] = value
-        result = subprocess.run(['php', '-d', 'display_errors=0', '-d', 'error_reporting=32767',
+        result = subprocess.run(['php', *(php_options or []), '-d', 'display_errors=0', '-d', 'error_reporting=32767',
                                  str(ROOT / 'tests/request.php')], input=json.dumps(payload),
                                 capture_output=True, text=True, cwd=ROOT, env=env, timeout=30)
         before, marker, after = result.stderr.partition('TEST_META:')
         if not marker or result.returncode != 0:
             raise AssertionError(f'PHP failed: {result.stderr}\n{result.stdout[:800]}')
         meta = json.loads(after.strip())
-        if before.strip() and not (meta['status'] == 500 and before.strip().startswith('shortURL:')):
+        if before.strip() and not (meta['status'] >= 500 and before.strip().startswith(('shortURL:', 'shortURL installer: ', 'shortURL installer configuration: '))):
             raise AssertionError(f'Unexpected PHP diagnostic: {result.stderr}')
         try:
             output = json.loads(result.stdout)
@@ -69,30 +70,53 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
         with sqlite3.connect(work / 'storage/shorturl.sqlite') as connection:
             return connection.execute(sql, values).fetchall()
 
-    # First-run setup, automatic migration, and source preservation.
-    code, html, meta = request('dashboard.php')
-    check(code == 200 and 'Create administrator' in html, 'first-run setup renders')
+    # Install first; no database is created just by displaying setup.
+    code, _, root_meta = request('index.php')
+    check(code == 303 and 'Location: https://short.example.test/install.php' in root_meta['headers'], 'fresh homepage sends visitors to installation')
+    code, _, _ = request('dashboard.php')
+    check(code == 303, 'dashboard is gated until installation')
+    code, html, meta = request('install.php')
+    check(code == 200 and 'Set up shortURL' in html, 'dedicated setup page renders')
+    check('id="install-form"' in html and 'Your server is ready' in html, 'installer shows form and readiness checks')
+    check(not (work / 'config.json').exists(), 'viewing the installer does not publish configuration')
+    check(not (work / 'storage/shorturl.sqlite').exists(), 'viewing the installer does not initialize data')
+    code, data, _ = request(query={'resource': 'links'})
+    check(code == 503 and data['error']['code'] == 'setup_required', 'API locked until installed')
+    code, _, _ = request('install.php', 'POST', form={'csrf': 'bad'})
+    check(code == 403, 'installer requires CSRF')
+    install_form = {
+        'csrf': meta['csrf'], 'site_name': 'Test shortURL', 'username': 'admin',
+        'password': 'a-test-password-2026', 'password_confirm': 'a-test-password-2026',
+        'base_url': 'https://short.example.test', 'default_theme': 'light'}
+    code, _, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'password_confirm': 'mismatch'})
+    check(code == 422 and not (work / 'config.json').exists(), 'password mismatch leaves configuration uncreated')
+    check(not (work / 'storage/shorturl.sqlite').exists(), 'invalid setup leaves the database uncreated')
+    code, html, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'base_url': 'javascript:alert(1)'})
+    check(code == 422 and 'site_name' in html, 'invalid URL stays on editable installation screen')
+    code, _, meta = request('install.php', 'POST', session=meta['session'], form=install_form)
+    check(code == 303 and 'Location: https://short.example.test/dashboard.php' in meta['headers'], 'installation signs in and opens the dashboard')
+    session, csrf = meta['session'], meta['csrf']
+    settings = json.loads((work / 'config.json').read_text())
+    check(settings['site']['name'] == 'Test shortURL' and settings['site']['default_theme'] == 'light', 'installer saves site identity and theme')
+    check(settings['database']['driver'] == 'sqlite', 'installation uses SQLite automatically')
     check(db_query('SELECT short FROM links') == [('legacy',)], 'valid legacy link migrated; unsafe URL skipped')
     check(db_query('SELECT COUNT(*) FROM visits')[0][0] == 1, 'legacy click history migrated')
     check((work / 'urls.json').read_text() == original, 'original JSON untouched')
-    request('dashboard.php')
-    check(db_query('SELECT COUNT(*) FROM visits')[0][0] == 1, 'migration is idempotent')
-    code, data, _ = request(query={'resource': 'links'})
-    check(code == 503 and data['error']['code'] == 'setup_required', 'API locked until configured')
-    code, _, _ = request('dashboard.php', 'POST', form={'action': 'setup', 'csrf': 'bad'})
-    check(code == 403, 'setup requires CSRF')
-    code, _, meta = request('dashboard.php', 'POST', session=meta['session'], form={
-        'action': 'setup', 'csrf': meta['csrf'], 'username': 'admin',
-        'password': 'a-test-password-2026', 'password_confirm': 'a-test-password-2026',
-        'base_url': 'https://short.example.test'})
-    check(code == 303, 'administrator setup succeeds')
-    session, csrf = meta['session'], meta['csrf']
-    settings = json.loads((work / 'config.json').read_text())
     check('a-test-password-2026' not in (work / 'config.json').read_text(), 'password stored as hash')
     check(settings['secret'] and settings['admin']['password_hash'], 'setup initializes authentication and secret')
     check((work / 'config.json').stat().st_mode & 0o077 == 0, 'config file is private')
     code, html, _ = request('dashboard.php', session=session)
-    check(code == 200 and 'Link library' in html and 'id="settings-form"' in html, 'management UI renders')
+    check(code == 200 and 'Link library' in html and 'id="settings-form"' in html, 'management UI renders after installation')
+    check('Setup complete.' in html, 'first dashboard visit confirms successful setup')
+    check('Custom name, title, or expiry' in html and 'API guide and examples' in html, 'dashboard groups optional controls')
+    code, html, _ = request('dashboard.php', session=session)
+    check('Setup complete.' not in html, 'welcome message appears only once')
+    check(db_query('SELECT COUNT(*) FROM visits')[0][0] == 1, 'migration is idempotent')
+    before = (work / 'config.json').read_text()
+    code, html, _ = request('install.php')
+    check(code == 303 and 'install-form' not in html, 'completed installation hides the installer')
+    code, _, _ = request('install.php', 'POST', form={**install_form, 'site_name': 'Overwrite attempt'})
+    check(code == 303 and (work / 'config.json').read_text() == before, 'installer cannot overwrite a completed configuration')
 
     def admin(resource, method='GET', body=None, item=None, extra=None):
         query = {'resource': resource}
@@ -138,11 +162,11 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     for bad_url in ['javascript:alert(1)', 'data:text/html,hello', 'https://user:pass@example.com', 'https://example.com/\r\nHeader:x', 'not a url']:
         code, _, _ = create({'url': bad_url})
         check(code == 422, f'unsafe URL rejected: {bad_url!r}')
-    for short in ['api', 'storage', 'dashboard', 'two words', '../escape']:
+    for short in ['api', 'storage', 'dashboard', 'install', 'two words', '../escape']:
         code, _, _ = create({'url': 'https://example.com', 'short': short})
         check(code == 422, f'reserved/invalid short rejected: {short}')
     code, data, _ = create({'url': 'https://example.com/random'})
-    check(code == 201 and len(data['data']['short']) == 6, 'default random generation')
+    check(code == 201 and settings['generation']['min_length'] <= len(data['data']['short']) <= settings['generation']['max_length'], 'configured random generation range')
     code, data, _ = create({'url': 'https://example.com/zero', 'short': '0'})
     check(code == 201 and data['data']['short'] == '0', 'numeric zero custom name is preserved')
     code, _, _ = create({'url': 'https://example.com/null', 'is_active': None})
@@ -278,5 +302,64 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
         check(code == 403, f'development router protects {uri}')
     status = subprocess.run(['php', 'bin/console.php', 'status'], capture_output=True, text=True, cwd=ROOT, env=env, timeout=15)
     check(status.returncode == 0 and json.loads(status.stdout)['links'] > 0, 'CLI status works')
+
+    # Failed installations remain recoverable and never publish a partial account.
+    saved_env = env
+    with tempfile.TemporaryDirectory(prefix='shorturl-installer-errors-') as faults:
+        fault_dir = Path(faults)
+        env = {**os.environ, 'SHORTURL_CONFIG': str(fault_dir / 'config.json'),
+               'SHORTURL_DATA_DIR': str(fault_dir / 'storage'), 'SHORTURL_LEGACY_DIR': faults}
+        code, html, _ = request('install.php', php_options=['-n'])
+        check(code == 503 and 'Enable the PHP PDO and PDO SQLite' in html, 'missing SQLite extension produces a useful setup screen')
+        check('disabled' in html and not (fault_dir / 'config.json').exists(), 'missing requirements disable installation')
+        status = subprocess.run(['php', 'bin/console.php', 'status'], capture_output=True, text=True, cwd=ROOT, env=env, timeout=15)
+        check(status.returncode == 0 and not json.loads(status.stdout)['configured'], 'CLI status identifies an uninstalled site')
+        check(not (fault_dir / 'storage/shorturl.sqlite').exists(), 'pre-install status does not initialize a database')
+        (fault_dir / 'config.json').write_text('{broken JSON')
+        code, html, _ = request('install.php')
+        check(code == 503 and 'Existing configuration will not be overwritten.' in html, 'invalid JSON is explained by the installer')
+        code, _, metadata = request('dashboard.php')
+        check(code == 303 and any(header.endswith('/install.php') for header in metadata['headers']), 'broken configuration routes the dashboard to recovery')
+        check((fault_dir / 'config.json').read_text() == '{broken JSON', 'invalid configuration preserved')
+        (fault_dir / 'config.json').unlink()
+        (fault_dir / 'storage').mkdir(exist_ok=True)
+        (fault_dir / 'storage/sessions').write_text('not a directory')
+        code, html, _ = request('install.php')
+        check(code == 503 and 'A few things need attention' in html and 'disabled' in html, 'blocked session storage is reported before setup')
+        (fault_dir / 'storage/sessions').unlink()
+        env['SHORTURL_CONFIG'] = str(fault_dir / 'missing-parent/config.json')
+        code, html, _ = request('install.php')
+        check(code == 503 and 'Allow the PHP service account to create and replace config.json' in html, 'unavailable configuration directory is actionable')
+        env['SHORTURL_CONFIG'] = str(fault_dir / 'config.json')
+        (fault_dir / 'urls.json').write_text('{broken legacy JSON')
+        code, _, setup_meta = request('install.php', script_name='/go/install.php')
+        check(code == 200, 'installer supports a subdirectory')
+        form = {**install_form, 'csrf': setup_meta['csrf'], 'base_url': 'https://short.example.test/go'}
+        code, html, _ = request('install.php', 'POST', form=form, session=setup_meta['session'], script_name='/go/install.php')
+        check(code == 500 and 'Installation could not finish.' in html, 'failed import is shown inside a retryable setup form')
+        check(not (fault_dir / 'config.json').exists(), 'failed database initialization does not create administrator credentials')
+        (fault_dir / 'urls.json').write_text(json.dumps({'restored': {'url': 'https://example.com/restored'}}))
+        code, _, setup_meta = request('install.php', 'POST', form=form, session=setup_meta['session'], script_name='/go/install.php')
+        check(code == 303 and 'Location: https://short.example.test/go/dashboard.php' in setup_meta['headers'], 'repaired setup succeeds and uses subdirectory redirects')
+        code, data, _ = request(query={'resource': 'links'}, session=setup_meta['session'])
+        check(code == 200 and data['data'][0]['shortLink'] == 'https://short.example.test/go/restored', 'setup retry imports links once with the correct base path')
+        check(json.loads((fault_dir / 'config.json').read_text())['admin']['username'] == 'admin', 'retry completes administrator configuration')
+    with tempfile.TemporaryDirectory(prefix='shorturl-installer-race-') as race_dir:
+        env = {**os.environ, 'SHORTURL_CONFIG': str(Path(race_dir) / 'config.json'),
+               'SHORTURL_DATA_DIR': str(Path(race_dir) / 'storage'), 'SHORTURL_LEGACY_DIR': race_dir}
+        setup_sessions = [request('install.php')[2] for _ in range(4)]
+        def competing_setup(entry):
+            index, metadata = entry
+            return request('install.php', 'POST', session=metadata['session'], form={
+                **install_form, 'csrf': metadata['csrf'], 'username': f'admin{index}', 'site_name': f'Site {index}'})
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            attempts = list(pool.map(competing_setup, enumerate(setup_sessions)))
+        check(all(result[0] in (303, 409) for result in attempts), 'simultaneous installers finish or detect the completed installation')
+        completed = json.loads((Path(race_dir) / 'config.json').read_text())
+        winner = int(completed['admin']['username'][-1])
+        check(completed['site']['name'] == f'Site {winner}', 'concurrent installer publishes one coherent configuration')
+        dashboards = [request('dashboard.php', session=result[2]['session'])[1] for result in attempts]
+        check(sum('Link library' in html for html in dashboards) == 1, 'only the winning installer session becomes administrator')
+    env = saved_env
 
 print(f'PASS: {checks} integration checks (isolated PHP entrypoints; no network or production data).')

@@ -15,3 +15,5 @@
 /.env.*
 /backups/
 /.shorturl-*
+__pycache__/
+*.pyc

@@ -119,7 +119,7 @@ function require_session_admin(): void
 function authenticate(string $scope): array
 {
     if (!configured()) {
-        fail(503, 'setup_required', 'Finish the administrator setup at dashboard.php first.');
+        fail(503, 'setup_required', 'Complete installation at install.php first.');
     }
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     $token = '';

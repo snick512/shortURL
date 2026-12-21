@@ -13,6 +13,13 @@ function storage_path(): string
     return getenv('SHORTURL_DATA_DIR') ?: ROOT . '/storage';
 }
 
+function ensure_storage_directory(): void
+{
+    if (!is_dir(storage_path()) && !mkdir(storage_path(), 0700, true) && !is_dir(storage_path())) {
+        throw new \RuntimeException('Cannot create the private data directory.');
+    }
+}
+
 function config(bool $reload = false): array
 {
     static $cached;
@@ -126,6 +133,20 @@ function save_config(array $settings): void
 function configured(): bool
 {
     return config()['admin']['username'] !== '' && config()['admin']['password_hash'] !== '' && config()['secret'] !== '';
+}
+
+function require_installation(): void
+{
+    try {
+        if (configured()) {
+            return;
+        }
+    } catch (\Throwable) {
+        // The installer explains unreadable or invalid configuration and never
+        // replaces it automatically. Keep that recovery page reachable.
+    }
+    header('Location: ' . request_base_url() . '/install.php', true, 303);
+    exit;
 }
 
 function editable_config(): array

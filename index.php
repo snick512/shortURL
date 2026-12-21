@@ -3,8 +3,16 @@ declare(strict_types=1);
 
 namespace ShortURL;
 
+if (PHP_VERSION_ID < 80200) {
+    header('Location: install.php', true, 303);
+    exit;
+}
+
 require __DIR__ . '/app/bootstrap.php';
 security_headers();
+header('Cache-Control: no-store');
+
+require_installation();
 
 if (!isset($_GET['short']) || $_GET['short'] === '') {
     web_redirect('dashboard.php');
