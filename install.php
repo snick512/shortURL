@@ -39,10 +39,16 @@ $error = '';
 $csrf = '';
 if ($ready) {
     try {
+        installation_key();
         $csrf = csrf_token();
+    } catch (HttpError $e) {
+        if ($e->errorCode === 'already_installed') {
+            web_redirect('dashboard.php');
+        }
+        throw $e;
     } catch (\Throwable $e) {
         error_log('shortURL installer session: ' . $e->getMessage());
-        $checks[] = ['label' => 'Administrator session', 'ready' => false, 'help' => 'Check PHP session support and permissions on the private sessions folder.'];
+        $checks[] = ['label' => 'Installation key and administrator session', 'ready' => false, 'help' => 'Check PHP session support and permissions on the private data folder, setup-key file, and sessions folder.'];
         $ready = false;
     }
 }
@@ -115,6 +121,10 @@ if (!in_array($theme, ['dark', 'light'], true)) {
 
     <form method="post" action="" id="install-form" class="card installer-form">
         <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
+        <fieldset <?= !$ready ? 'disabled' : '' ?>>
+            <legend>Installation access</legend>
+            <label>Installation key<input type="password" name="setup_key" required minlength="64" maxlength="64" autocomplete="off" spellcheck="false"><span class="field-hint">Run <code>php bin/console.php setup:key</code> on your server, or open <code>storage/setup-key</code> in your hosting file manager. This key keeps other visitors from claiming your installation.</span></label>
+        </fieldset>
         <fieldset <?= !$ready ? 'disabled' : '' ?>>
             <legend>Your site</legend>
             <label>Site name<input name="site_name" value="<?= h(installer_value('site_name', $settings['site']['name'])) ?>" required maxlength="80" autocomplete="organization"></label>

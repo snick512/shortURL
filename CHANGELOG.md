@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Audit security and document findings, verification, credential rotation, and deployment limits in `SECURITY.md`.
+- Require a private installation key before the first administrator can be created. Add `php bin/console.php setup:key`, hosting file-manager instructions, private key storage, and removal after successful setup. Preserve setup retry recovery and concurrent-installation lockout.
+- Remove embedded API credentials from both shell clients. Require `SHORTURL_API_KEY`, pass authorization through stdin rather than curl arguments, reject credential header injection and remote plaintext endpoints, and ignore curl configuration files.
+- Deny case variants, database sidecars, backup/editor copies, configuration files, and router PATH_INFO in private-file rules. Require Apache authorization support instead of silently skipping filename protection.
+- Make administrator session cookies explicitly host-only and nonpersistent, retain Secure on HTTPS transport or a canonical HTTPS deployment, and disable session URL rewriting and public runtime diagnostics.
+- Require a canonical URL for installed configurations, reject null-byte passwords with validation errors, reserve protected route names case-insensitively, and suppress redirect referrers.
+- Extend isolated integration tests and add offline security regressions for the installer, sessions, private filenames, and credential-safe shell clients.
+
 - Add current-interface README screenshots and a captioned video walkthrough for automatic and custom URL creation, using isolated demonstration data. Keep the product tour above the expandable technical guide.
 - Add an optional custom short-name field to the Chrome popup for current-page and pasted-URL creation. Validate names before page access, use the API's `short` field, explain collisions/reserved/disabled names, and keep names out of persistent extension storage. Bump the extension to 1.1.0.
 - Add a standalone Manifest V3 Chrome extension under `extensions/chrome/`, with right-click commands to shorten/copy a hyperlink or the whole page, plus a toolbar action and manually entered URLs.

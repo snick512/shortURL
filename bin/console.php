@@ -9,6 +9,7 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/settings.php';
+require __DIR__ . '/../app/installer.php';
 
 try {
     $command = $argv[1] ?? 'help';
@@ -16,6 +17,12 @@ try {
         throw new \RuntimeException('Open install.php to complete installation first.');
     }
     switch ($command) {
+        case 'setup:key':
+            if (configured()) {
+                throw new \RuntimeException('shortURL is already installed.');
+            }
+            echo installation_key() . "\n";
+            break;
         case 'status':
             if (!configured()) {
                 echo json_encode(['version' => VERSION, 'configured' => false, 'next_step' => 'Open install.php to install shortURL.'], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
@@ -72,6 +79,7 @@ try {
             break;
         default:
             echo "shortURL " . VERSION . "\n\n"
+                . "php bin/console.php setup:key      # initial installation key\n"
                 . "php bin/console.php status\n"
                 . "php bin/console.php key:create NAME [links:read,links:write,stats:read]\n"
                 . "php bin/console.php password:reset  # reads new password from stdin\n"

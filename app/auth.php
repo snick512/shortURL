@@ -3,6 +3,19 @@ declare(strict_types=1);
 
 namespace ShortURL;
 
+function session_cookie_options(): array
+{
+    $path = parse_url(base_url(), PHP_URL_PATH) ?: '/';
+    return [
+        'domain' => '',
+        'path' => rtrim($path, '/') . '/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || strtolower((string)parse_url(base_url(), PHP_URL_SCHEME)) === 'https',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ];
+}
+
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -10,19 +23,16 @@ function start_session(): void
     }
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
     $directory = storage_path() . '/sessions';
     if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
         throw new \RuntimeException('Cannot create the private session directory.');
     }
     session_save_path($directory);
     session_name('shorturl_session');
-    $path = parse_url(base_url(), PHP_URL_PATH) ?: '/';
-    session_set_cookie_params([
-        'httponly' => true,
-        'secure' => strtolower((string)parse_url(base_url(), PHP_URL_SCHEME)) === 'https',
-        'samesite' => 'Strict',
-        'path' => rtrim($path, '/') . '/',
-    ]);
+    // Override hosting defaults too: a shared parent-domain cookie would expose
+    // administrator sessions to sibling sites, and a lifetime would persist them.
+    session_set_cookie_params(['lifetime' => 0] + session_cookie_options());
     if (!session_start()) {
         throw new \RuntimeException('Cannot start the administrator session.');
     }
@@ -66,13 +76,7 @@ function login_admin(): void
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     // Setup may have established the canonical HTTPS URL behind a proxy after
     // this request's session began. Reissue using the saved URL's cookie flags.
-    $path = parse_url(base_url(), PHP_URL_PATH) ?: '/';
-    setcookie(session_name(), session_id(), [
-        'path' => rtrim($path, '/') . '/',
-        'secure' => strtolower((string)parse_url(base_url(), PHP_URL_SCHEME)) === 'https',
-        'httponly' => true,
-        'samesite' => 'Strict',
-    ]);
+    setcookie(session_name(), session_id(), session_cookie_options());
 }
 
 function logout_admin(): void
@@ -80,7 +84,7 @@ function logout_admin(): void
     start_session();
     $_SESSION = [];
     $params = session_get_cookie_params();
-    setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => $params['path'], 'secure' => $params['secure'], 'httponly' => true, 'samesite' => 'Strict']);
+    setcookie(session_name(), '', ['expires' => time() - 3600, 'domain' => '', 'path' => $params['path'], 'secure' => $params['secure'], 'httponly' => true, 'samesite' => 'Strict']);
     session_destroy();
 }
 

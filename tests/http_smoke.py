@@ -80,8 +80,12 @@ with tempfile.TemporaryDirectory(prefix='shorturl-http-') as directory:
             check('HttpOnly' in headers['Set-Cookie'] and 'SameSite=Strict' in headers['Set-Cookie'], 'Installer session cookie is protected')
             check(not (work / 'config.json').exists() and not (work / 'storage/shorturl.sqlite').exists(), 'GET does not create config or database')
             csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+            setup_key = (work / 'storage/setup-key').read_text().strip()
+            check(setup_key not in html, 'Installation key is not disclosed to public visitors')
+            status, _, _ = send('/install.php', 'POST', form={'csrf': csrf, 'setup_key': '0' * 64})
+            check(status == 403 and not (work / 'config.json').exists(), 'Public visitors cannot claim the installation')
             status, headers, _ = send('/install.php', 'POST', form={
-                'csrf': csrf, 'site_name': 'HTTP test', 'base_url': base, 'username': 'admin',
+                'csrf': csrf, 'setup_key': setup_key, 'site_name': 'HTTP test', 'base_url': base, 'username': 'admin',
                 'password': 'temporary-test-password', 'password_confirm': 'temporary-test-password', 'default_theme': 'dark'})
             check(status == 303 and headers['Location'] == base + '/dashboard.php', 'POST redirects into dashboard')
             status, _, html = send('/dashboard.php')
@@ -93,12 +97,13 @@ with tempfile.TemporaryDirectory(prefix='shorturl-http-') as directory:
             check(headers['Location'] == base + '/api.php?resource=links&id=' + str(data['data']['id']), 'Creation Location header identifies the resource')
             status, headers, _ = send('/http-test')
             check(status == 302 and headers['Location'] == 'https://example.com/document', 'Short link redirects to its destination')
+            check(headers['Referrer-Policy'] == 'no-referrer', 'Short-link redirects do not disclose referrers')
             status, _, text = send('/api/v1/links/' + str(data['data']['id']))
             check(status == 200 and json.loads(text)['data']['clicks'] == 1, 'Native HTTP redirects are counted')
             before = (work / 'config.json').read_text()
             status, headers, _ = send('/install.php')
             check(status == 303 and headers['Location'] == base + '/dashboard.php' and (work / 'config.json').read_text() == before, 'Installer locks after completion')
-            for path in ['/config.json', '/storage/shorturl.sqlite', '/app/installer.php', '/extensions/chrome/background.js']:
+            for path in ['/config.json', '/storage/setup-key', '/storage/shorturl.sqlite', '/app/installer.php', '/extensions/chrome/background.js', '/export.SQLITE-WAL', '/settings.json~', '/api.php.bak', '/router.php/path-info']:
                 status, _, _ = send(path)
                 check(status == 403, f'Private file blocked: {path}')
             guest = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))

@@ -80,14 +80,27 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     check('id="install-form"' in html and 'Your server is ready' in html, 'installer shows form and readiness checks')
     check(not (work / 'config.json').exists(), 'viewing the installer does not publish configuration')
     check(not (work / 'storage/shorturl.sqlite').exists(), 'viewing the installer does not initialize data')
+    setup_key_path = work / 'storage/setup-key'
+    setup_key = setup_key_path.read_text().strip()
+    check(len(setup_key) == 64 and setup_key not in html, 'installation key is private and never rendered in the setup page')
+    check(setup_key_path.stat().st_mode & 0o077 == 0, 'installation key has private file permissions')
+    setup_command = subprocess.run(['php', 'bin/console.php', 'setup:key'], capture_output=True, text=True, cwd=ROOT, env=env, timeout=15)
+    check(setup_command.returncode == 0 and setup_command.stdout.strip() == setup_key, 'local CLI retrieves the existing installation key without rotating it')
+    check(not (work / 'storage/shorturl.sqlite').exists(), 'retrieving the installation key does not initialize data')
     code, data, _ = request(query={'resource': 'links'})
     check(code == 503 and data['error']['code'] == 'setup_required', 'API locked until installed')
     code, _, _ = request('install.php', 'POST', form={'csrf': 'bad'})
     check(code == 403, 'installer requires CSRF')
     install_form = {
-        'csrf': meta['csrf'], 'site_name': 'Test shortURL', 'username': 'admin',
+        'csrf': meta['csrf'], 'setup_key': setup_key, 'site_name': 'Test shortURL', 'username': 'admin',
         'password': 'a-test-password-2026', 'password_confirm': 'a-test-password-2026',
         'base_url': 'https://short.example.test', 'default_theme': 'light'}
+    code, html, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'setup_key': ''})
+    check(code == 403 and not (work / 'config.json').exists(), 'public setup and valid CSRF alone cannot claim the administrator account')
+    code, _, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'setup_key': '0' * 64})
+    check(code == 403 and not (work / 'storage/shorturl.sqlite').exists(), 'wrong installation key leaves the database uncreated')
+    code, _, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'password': 'invalid\0password', 'password_confirm': 'invalid\0password'})
+    check(code == 422 and not (work / 'config.json').exists(), 'null-byte setup password returns validation error instead of a server exception')
     code, _, _ = request('install.php', 'POST', session=meta['session'], form={**install_form, 'password_confirm': 'mismatch'})
     check(code == 422 and not (work / 'config.json').exists(), 'password mismatch leaves configuration uncreated')
     check(not (work / 'storage/shorturl.sqlite').exists(), 'invalid setup leaves the database uncreated')
@@ -104,6 +117,8 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     check((work / 'urls.json').read_text() == original, 'original JSON untouched')
     check('a-test-password-2026' not in (work / 'config.json').read_text(), 'password stored as hash')
     check(settings['secret'] and settings['admin']['password_hash'], 'setup initializes authentication and secret')
+    check(not setup_key_path.exists(), 'successful installation removes the installation key')
+    check(meta['cookies'][-1]['options']['domain'] == '' and meta['cookies'][-1]['options']['secure'], 'administrator handoff reissues a host-only secure cookie')
     check((work / 'config.json').stat().st_mode & 0o077 == 0, 'config file is private')
     code, html, _ = request('dashboard.php', session=session)
     check(code == 200 and 'Link library' in html and 'id="settings-form"' in html, 'management UI renders after installation')
@@ -117,6 +132,15 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     check(code == 303 and 'install-form' not in html, 'completed installation hides the installer')
     code, _, _ = request('install.php', 'POST', form={**install_form, 'site_name': 'Overwrite attempt'})
     check(code == 303 and (work / 'config.json').read_text() == before, 'installer cannot overwrite a completed configuration')
+    setup_command = subprocess.run(['php', 'bin/console.php', 'setup:key'], capture_output=True, text=True, cwd=ROOT, env=env, timeout=15)
+    check(setup_command.returncode == 1 and not setup_key_path.exists(), 'installation key command is disabled after installation')
+    (work / 'config.json').write_text(json.dumps({**settings, 'site': {**settings['site'], 'base_url': 'http://short.example.test'}}))
+    code, _, cookie_meta = request('dashboard.php', php_options=['-d', 'session.cookie_domain=.example.test', '-d', 'session.cookie_lifetime=86400'])
+    check(code == 200 and cookie_meta['cookie_params']['domain'] == '', 'session cookie does not inherit a shared parent domain from PHP hosting')
+    check(cookie_meta['cookie_params']['lifetime'] == 0 and cookie_meta['cookie_params']['secure'], 'HTTPS transport keeps cookies secure even with an HTTP canonical URL')
+    check(cookie_meta['cookie_params']['httponly'] and cookie_meta['cookie_params']['samesite'] == 'Strict', 'session cookies retain HttpOnly and Strict SameSite flags')
+    check(cookie_meta['trans_sid'] == '0' and cookie_meta['display_errors'] == '0', 'session URL rewriting and public PHP diagnostics are disabled')
+    (work / 'config.json').write_text(before)
 
     def admin(resource, method='GET', body=None, item=None, extra=None):
         query = {'resource': resource}
@@ -124,6 +148,9 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
             query['id'] = str(item)
         query.update(extra or {})
         return request(method=method, query=query, body=body, session=session, csrf=csrf)
+
+    code, _, _ = admin('settings', 'PATCH', {'site': {'base_url': ''}})
+    check(code == 422 and (work / 'config.json').read_text() == before, 'installed canonical URL cannot be cleared to trust an arbitrary Host header')
 
     code, _, _ = request(method='POST', query={'resource': 'keys'}, session=session,
                          body={'name': 'no-csrf', 'scopes': ['links:read']})
@@ -162,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     for bad_url in ['javascript:alert(1)', 'data:text/html,hello', 'https://user:pass@example.com', 'https://example.com/\r\nHeader:x', 'not a url']:
         code, _, _ = create({'url': bad_url})
         check(code == 422, f'unsafe URL rejected: {bad_url!r}')
-    for short in ['api', 'storage', 'dashboard', 'install', 'two words', '../escape']:
+    for short in ['api', 'storage', 'dashboard', 'install', 'EXTENSIONS', 'BACKUPS', 'two words', '../escape']:
         code, _, _ = create({'url': 'https://example.com', 'short': short})
         check(code == 422, f'reserved/invalid short rejected: {short}')
     code, data, _ = create({'url': 'https://example.com/random'})
@@ -208,8 +235,9 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     code, data, _ = request(method='PATCH', query={'resource': 'links', 'id': str(link['id'])},
                             token=token, body={'url': 'https://example.org/new', 'title': 'Updated', 'redirect_code': 307})
     check(code == 200 and data['data']['url'] == 'https://example.org/new', 'link updated')
-    code, _, _ = request('index.php', query={'short': 'Hello_2026'}, extra_headers={'Referer': 'https://ref.example/private?secret=token'})
+    code, _, redirect_meta = request('index.php', query={'short': 'Hello_2026'}, extra_headers={'Referer': 'https://ref.example/private?secret=token'})
     check(code == 307, 'custom redirect status applied')
+    check('Referrer-Policy: no-referrer' in redirect_meta['headers'], 'short-link redirects suppress referrer disclosure')
     row = db_query('SELECT ip, visitor_hash, referrer FROM visits WHERE link_id = ?', (link['id'],))[0]
     check(row[0] is None and len(row[1]) == 64 and row[2] == 'https://ref.example', 'private local visitor tracking')
     visits = db_query('SELECT COUNT(*) FROM visits')[0][0]
@@ -285,6 +313,8 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     check(code1 == 200 and code2 == 429, 'API key rate limit enforced')
     code, _, _ = admin('settings', 'PATCH', {'new_password': ' replacement-test-2026 ', 'current_password': 'wrong'})
     check(code == 403, 'password change verifies current password')
+    code, data, _ = admin('settings', 'PATCH', {'new_password': 'invalid\0password', 'current_password': 'a-test-password-2026'})
+    check(code == 422 and data['error']['code'] == 'invalid_password', 'null-byte password changes are rejected without changing credentials')
     code, data, new_meta = admin('settings', 'PATCH', {'new_password': ' replacement-test-2026 ', 'current_password': 'a-test-password-2026'})
     check(code == 200 and data['data']['csrf_token'] != csrf, 'password change rotates session and CSRF token')
     code, _, _ = admin('settings')
@@ -297,7 +327,8 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
     check(code == 303, 'administrator can sign out')
 
     # Development router protects persistence and private implementation files.
-    for uri in ['/config.json', '/config.json.bak', '/storage/shorturl.sqlite-wal', '/app/bootstrap.php', '/.git/config', '/urlgen.sh', '/tests/integration.py']:
+    for uri in ['/config.json', '/config.json.bak', '/storage/setup-key', '/storage/shorturl.sqlite-wal', '/app/bootstrap.php', '/.git/config', '/urlgen.sh', '/tests/integration.py',
+                '/private.JSON', '/export.SQLITE3-WAL', '/export.sqlite-wal.bak', '/settings.json~', '/config-local.ini', '/export.db.old', '/urlgen.sh~', '/api.php.bak', '/router.php/path-info']:
         code, _, _ = request('router.php', uri=uri)
         check(code == 403, f'development router protects {uri}')
     status = subprocess.run(['php', 'bin/console.php', 'status'], capture_output=True, text=True, cwd=ROOT, env=env, timeout=15)
@@ -334,7 +365,7 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
         (fault_dir / 'urls.json').write_text('{broken legacy JSON')
         code, _, setup_meta = request('install.php', script_name='/go/install.php')
         check(code == 200, 'installer supports a subdirectory')
-        form = {**install_form, 'csrf': setup_meta['csrf'], 'base_url': 'https://short.example.test/go'}
+        form = {**install_form, 'csrf': setup_meta['csrf'], 'setup_key': (fault_dir / 'storage/setup-key').read_text().strip(), 'base_url': 'https://short.example.test/go'}
         code, html, _ = request('install.php', 'POST', form=form, session=setup_meta['session'], script_name='/go/install.php')
         check(code == 500 and 'Installation could not finish.' in html, 'failed import is shown inside a retryable setup form')
         check(not (fault_dir / 'config.json').exists(), 'failed database initialization does not create administrator credentials')
@@ -348,10 +379,11 @@ with tempfile.TemporaryDirectory(prefix='shorturl-test-') as directory:
         env = {**os.environ, 'SHORTURL_CONFIG': str(Path(race_dir) / 'config.json'),
                'SHORTURL_DATA_DIR': str(Path(race_dir) / 'storage'), 'SHORTURL_LEGACY_DIR': race_dir}
         setup_sessions = [request('install.php')[2] for _ in range(4)]
+        race_setup_key = (Path(race_dir) / 'storage/setup-key').read_text().strip()
         def competing_setup(entry):
             index, metadata = entry
             return request('install.php', 'POST', session=metadata['session'], form={
-                **install_form, 'csrf': metadata['csrf'], 'username': f'admin{index}', 'site_name': f'Site {index}'})
+                **install_form, 'csrf': metadata['csrf'], 'setup_key': race_setup_key, 'username': f'admin{index}', 'site_name': f'Site {index}'})
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             attempts = list(pool.map(competing_setup, enumerate(setup_sessions)))
         check(all(result[0] in (303, 409) for result in attempts), 'simultaneous installers finish or detect the completed installation')

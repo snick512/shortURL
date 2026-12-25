@@ -19,7 +19,7 @@ function fail(int $status, string $code, string $message): never
 function security_headers(): void
 {
     header('X-Content-Type-Options: nosniff');
-    header('Referrer-Policy: same-origin');
+    header('Referrer-Policy: no-referrer');
     header('X-Frame-Options: DENY');
     header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
 }
@@ -71,6 +71,9 @@ function password_field(array $data, string $key): string
     $value = $data[$key] ?? '';
     if (!is_string($value)) {
         fail(422, 'validation_error', "$key must be a string.");
+    }
+    if (str_contains($value, "\0")) {
+        fail(422, 'invalid_password', 'Passwords must not contain null bytes.');
     }
     return $value;
 }

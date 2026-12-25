@@ -1,11 +1,9 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 
-<IfModule mod_authz_core.c>
-    <FilesMatch "(^\.|\.(?:json|sqlite(?:3)?(?:-(?:wal|shm|journal))?|db(?:3)?(?:-(?:wal|shm|journal))?|sql|bak|tmp|log|sh|lock|py)$|^(?:README|CHANGELOG))">
-        Require all denied
-    </FilesMatch>
-</IfModule>
+<FilesMatch "(?i)(^\.|\.(?:json|sqlite3?|db3?|sql|bak|backup|old|orig|save|swp|swo|tmp|log|sh|lock|py|ini|env|ya?ml|toml|conf|md)(?:[.~_-].*)?$|~$|^(?:README|CHANGELOG|SECURITY|AUDIT)$)">
+    Require all denied
+</FilesMatch>
 
 RewriteEngine On
 RewriteCond %{HTTP:Authorization} .
@@ -14,7 +12,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^(?:app|storage|bin|tests|extensions|backups|\.git|\.agents|\.codex)(?:/|$) - [F,L,NC]
 RewriteRule (^|/)\. - [F,L]
 RewriteRule ^(?:config(?:\.example)?\.json.*|urls\.json.*|visits\.sqlite.*)$ - [F,L,NC]
-RewriteRule ^router\.php$ - [F,L]
+RewriteRule ^router\.php(?:/|$) - [F,L,NC]
 
 RewriteRule ^api/v1(?:/(.*))?/?$ api.php?route=$1 [QSA,L]
 RewriteCond %{REQUEST_FILENAME} !-f

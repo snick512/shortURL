@@ -63,9 +63,11 @@ function validate_config(array $c): void
     if ($c['site']['base_url'] !== '') {
         valid_url($c['site']['base_url']);
         $parts = parse_url($c['site']['base_url']);
-        if (isset($parts['query']) || isset($parts['fragment']) || preg_match('/\.(?:php|json)\/?$/i', $parts['path'] ?? '')) {
+        if (isset($parts['query']) || isset($parts['fragment']) || str_contains($c['site']['base_url'], '\\') || preg_match('/\.(?:php|json)\/?$/i', $parts['path'] ?? '')) {
             fail(422, 'invalid_settings', 'Base URL must be the installation URL, without a filename, query, or fragment.');
         }
+    } elseif ($c['admin']['username'] !== '' || $c['admin']['password_hash'] !== '') {
+        fail(422, 'invalid_settings', 'An installed site must have a public base URL.');
     }
     $g = $c['generation'];
     if (!is_int($g['min_length']) || !is_int($g['max_length']) || $g['min_length'] < 3 || $g['max_length'] > 48 || $g['min_length'] > $g['max_length']) {

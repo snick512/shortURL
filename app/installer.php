@@ -3,6 +3,28 @@ declare(strict_types=1);
 
 namespace ShortURL;
 
+/** The initial administrator must prove access to the server, not just the form. */
+function installation_key(): string
+{
+    return with_config_lock(function (): string {
+        if (configured()) {
+            fail(409, 'already_installed', 'shortURL is already installed. Open the dashboard to sign in.');
+        }
+        $path = storage_path() . '/setup-key';
+        if (!file_exists($path)) {
+            $key = bin2hex(random_bytes(32));
+            if (file_put_contents($path, $key . "\n") === false || !chmod($path, 0600)) {
+                throw new \RuntimeException('Cannot create the private installation key.');
+            }
+        }
+        $key = trim((string)file_get_contents($path));
+        if (!preg_match('/\A[a-f0-9]{64}\z/', $key)) {
+            throw new \RuntimeException('The private installation key is unreadable or invalid.');
+        }
+        return $key;
+    });
+}
+
 /** Check directory permissions without creating the link database. */
 function writable_directory(string $path): bool
 {
@@ -33,6 +55,10 @@ function installation_checks(?string $configIssue): array
 
 function install_shorturl(array $input): void
 {
+    $submitted = text_field($input, 'setup_key');
+    if (!hash_equals(installation_key(), $submitted)) {
+        fail(403, 'invalid_setup_key', 'Enter the installation key from your server. Run php bin/console.php setup:key or read storage/setup-key using your hosting file manager.');
+    }
     $name = text_field($input, 'site_name', 'shortURL');
     $base = rtrim(text_field($input, 'base_url'), '/');
     $username = text_field($input, 'username');
@@ -71,5 +97,8 @@ function install_shorturl(array $input): void
         $pdo = connect_database($settings['database']);
         import_legacy($pdo);
         save_config($settings);
+        if (!@unlink(storage_path() . '/setup-key')) {
+            error_log('shortURL: could not remove the installation key; the completed installer is locked.');
+        }
     });
 }

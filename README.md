@@ -6,7 +6,7 @@ Turn a long web address into a link people can remember. Share it under your own
 
 **Built for creators, community projects, businesses, and anyone who wants to own the links they share.**
 
-[Watch the quick demo](#see-it-in-action) · [Explore the features](#a-better-home-for-every-link) · [Installer](#get-started) · [Read more: installation & API](#read-more) · [Changelog](CHANGELOG.md)
+[Watch the quick demo](#see-it-in-action) · [Explore the features](#a-better-home-for-every-link) · [Installer](#get-started) · [Read more: installation & API](#read-more) · [Security audit](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## See it in action
 
@@ -74,7 +74,7 @@ Choose how short names look, set your defaults, and decide how much click histor
 ## Get started
 
 1. **Put shortURL on your PHP hosting.** Use a domain or subdomain you want people to recognize.
-2. **Open your shortURL website.** The installer appears automatically. Enter your site address, create your administrator account, and choose dark or light mode.
+2. **Open your shortURL website.** The installer appears automatically. Retrieve your installation key with `php bin/console.php setup:key` on the server, or read `storage/setup-key` in your hosting file manager after opening the installer. Enter the key, your site address, your administrator account, and dark or light mode.
 3. **Create, copy, and share.** Setup opens the admin dashboard, ready for your first link. Optional link details, API examples, and database migration controls expand when needed.
 
 ![The shortURL installer with server readiness checks and fields for the site address, administrator account, and appearance.](docs/media/installer.jpg)
@@ -122,11 +122,11 @@ Requirements:
 1. Copy this repository to your PHP website directory.
 2. Allow the PHP service account to write to **`storage/`** and create **`config.json`** in the project directory. Keep ownership limited to your account and the PHP service; do not use world-writable permissions.
 3. For Apache, enable `.htaccess` overrides for rewrite rules, `Options`, and access controls. The included rules deny access to configuration, databases and sidecars, scripts, internal code, tests, backups, and dotfiles. Directory listing is disabled.
-4. Open **`https://your-domain/`**. A fresh installation redirects to **`install.php`**; you can open that file directly too. Review the server checks, then enter your site name, public address, administrator username, password (12–72 bytes), and appearance.
-5. Select **Install & open dashboard**. The installer prepares SQLite and imports any legacy data, then atomically writes a private `config.json`, signs you in, and opens the admin dashboard. You do not need to create a database or edit JSON by hand. Complete setup before exposing a fresh installation to the public.
+4. Open **`https://your-domain/`**. A fresh installation redirects to **`install.php`**; you can open that file directly too. Retrieve the private installation key with `php bin/console.php setup:key` in the same server environment as PHP, or read `storage/setup-key` through your hosting file manager. If `SHORTURL_DATA_DIR` is set, the key is in that directory. Enter the key, site name, public address, administrator username, password (12–72 bytes), and appearance. The key is never displayed by the public installer.
+5. Select **Install & open dashboard**. The installer prepares SQLite and imports any legacy data, then atomically writes a private `config.json`, removes the installation key, signs you in, and opens the admin dashboard. You do not need to create a database or edit JSON by hand.
 6. Create your first link. Open **API keys** to generate a token for your scripts.
 
-No configuration or link database is created merely by viewing the installer. An incomplete or failed installation can be retried; the configuration is published only after storage is ready. Once `config.json` contains a completed administrator setup, the installer redirects to the dashboard and cannot overwrite it. Existing v2 installations skip setup automatically.
+Viewing the installer creates only the private installation key and session storage; it creates no configuration or link database. An incomplete or failed installation can be retried with the same key; configuration is published only after storage is ready. Once `config.json` contains a completed administrator setup, the installer redirects to the dashboard and cannot overwrite it. Existing v2 installations skip setup automatically.
 
 If a requirement fails, the setup screen explains which PHP extension or folder permission needs attention. Invalid existing JSON is preserved for repair. If a legacy import fails, correct the source file and submit setup again; imported history is not duplicated. Password recovery uses `php bin/console.php password:reset`, rather than reinstalling.
 
@@ -140,7 +140,7 @@ php -S 127.0.0.1:8080 router.php
 
 Open `http://127.0.0.1:8080/` to start the installer. Always provide `router.php` to the development server; it protects private files as well as routing short links. PHP's built-in server is for development only.
 
-For web servers that ignore `.htaccess`, explicitly block `app/`, `storage/`, `bin/`, `tests/`, `extensions/`, `backups/`, dotfiles, all JSON/configuration files, database files and sidecars, shell scripts, and `router.php`. Route `/api/v1/...` to `api.php?route=...`, and a single short-name path to `index.php?short=...`. Query-style API endpoints and `index.php?short=name` work without rewriting. Do not deploy on a server that serves private files directly.
+For web servers that ignore `.htaccess`, explicitly block `app/`, `storage/`, `bin/`, `tests/`, `extensions/`, `backups/`, dotfiles, all JSON/configuration files, database files and sidecars, shell scripts, backup/editor copies, and `router.php` including PATH_INFO. Match protected extensions case-insensitively and include suffixed copies such as `settings.JSON~` and `database.sqlite.old`. Route `/api/v1/...` to `api.php?route=...`, and a single short-name path to `index.php?short=...`. Query-style API endpoints and `index.php?short=name` work without rewriting. Do not deploy on a server that serves private files directly.
 
 ### Dashboard
 
@@ -302,7 +302,7 @@ Set those variables in your PHP service environment for production. Both parent 
 
 1. Back up the whole installation, especially **`urls.json`**, **`visits.sqlite`**, and any local script settings.
 2. Briefly stop writes on the old deployment while replacing its code. Put both original data files in the installation root **before the first request** to the new code (or set `SHORTURL_LEGACY_DIR`).
-3. Open your site or `install.php` and complete the setup form. Before saving configuration, the installer imports valid HTTP(S) links and all existing visits into `storage/shorturl.sqlite` in one transaction. The import marker prevents duplicate history. `php bin/console.php status` reports imported and skipped-link counts. Invalid destinations are skipped; malformed source files abort the import and leave it retryable.
+3. Open your site or `install.php`, retrieve the installation key using `php bin/console.php setup:key` or your hosting file manager, and complete the setup form. Before saving configuration, the installer imports valid HTTP(S) links and all existing visits into `storage/shorturl.sqlite` in one transaction. The import marker prevents duplicate history. `php bin/console.php status` reports imported and skipped-link counts. Invalid destinations are skipped; malformed source files abort the import and leave it retryable.
 4. Use the same public short-link domain in the installer so existing published links continue to resolve after setup.
 5. Create fresh API keys. Existing hard-coded server keys are not imported. Update clients to Bearer headers and POST creation.
 6. Keep the original files as private backups until satisfied. They are no longer used after import.
@@ -333,7 +333,7 @@ export SHORTURL_API_URL='https://go.example.com/api.php'
 ./dashboard.sh
 ```
 
-Environment variables override local client settings. The URL client requires `links:write`; the terminal dashboard requires `stats:read`. Both authenticate with headers and report API errors. Clipboard tools are optional.
+`SHORTURL_API_KEY` is required; the clients contain no built-in credentials. The URL client requires `links:write`; the terminal dashboard requires `stats:read`. Both pass the authorization header through stdin, keep the token out of curl's process arguments, ignore curl configuration files, and use HTTPS except on `localhost` or `127.0.0.1`. API redirects are not followed. Clipboard tools are optional. Revoke any credentials previously committed to scripts if they are still accepted by a deployment.
 
 ```bash
 php bin/console.php status
@@ -370,10 +370,12 @@ For a live SQLite backup, use SQLite's backup API / `.backup` command, or stop P
 find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
 bash -n urlgen.sh dashboard.sh
 python3 tests/integration.py
+python3 tests/security.py
 python3 tests/http_smoke.py
+node extensions/chrome/tests/run.cjs
 ```
 
-The dependency-free integration suite uses temporary SQLite databases and individual PHP entrypoint processes. It covers installer requirements and retry recovery, configuration lockout, subdirectory setup, sign-in, migration and source preservation, authorization and CSRF, scoped/hashed/revoked tokens, validation, concurrent name collisions, idempotency, search, pagination, editing, expiry, tracking and privacy, bulk partial failures, compatibility, JSON settings, rate limits, and protected development routes. The separate HTTP smoke suite starts an isolated temporary PHP server and checks real redirects, cookies, installer completion, API creation, tracking, and private-file protection. It requires local listening sockets. Neither suite validates Apache configuration, visual browser rendering, or a live MySQL server; check those on your deployment.
+The dependency-free integration suite uses temporary SQLite databases and individual PHP entrypoint processes. It covers installer requirements and retry recovery, installation-key enforcement and concurrent setup, configuration lockout, subdirectory setup, host-only session cookies, sign-in, migration and source preservation, authorization and CSRF, scoped/hashed/revoked tokens, validation, concurrent name collisions, idempotency, search, pagination, editing, expiry, tracking and privacy, bulk partial failures, compatibility, JSON settings, rate limits, and protected development routes. The offline security suite checks Apache's filename regex with PCRE and uses a disposable curl stub to check client credentials, header injection, protocols, and loopback exceptions. The separate HTTP smoke suite starts an isolated temporary PHP server and checks real redirects, cookies, installer completion, API creation, tracking, and private-file protection. It requires local listening sockets. The extension suite requires Node.js and uses simulated Chrome APIs. These suites do not validate live Apache behavior, visual browser rendering, or a live MySQL server; check those on your deployment.
 
 </details>
 

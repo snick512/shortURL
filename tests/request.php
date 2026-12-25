@@ -9,6 +9,12 @@ namespace ShortURL {
         $GLOBALS['test_headers'][] = $value;
         \header($value, $replace, $responseCode);
     }
+
+    function setcookie(string $name, string $value = '', array $options = []): bool
+    {
+        $GLOBALS['test_cookies'][] = ['name' => $name, 'options' => $options];
+        return \setcookie($name, $value, $options);
+    }
 }
 
 namespace {
@@ -57,6 +63,10 @@ register_shutdown_function(function (): void {
         'session' => function_exists('session_id') ? session_id() : '',
         'csrf' => $_SESSION['csrf'] ?? null,
         'headers' => $GLOBALS['test_headers'] ?? [],
+        'cookies' => $GLOBALS['test_cookies'] ?? [],
+        'cookie_params' => function_exists('session_get_cookie_params') ? session_get_cookie_params() : [],
+        'trans_sid' => ini_get('session.use_trans_sid'),
+        'display_errors' => ini_get('display_errors'),
     ], JSON_THROW_ON_ERROR) . "\n");
 });
 if (!in_array($request['script'] ?? 'api.php', ['api.php', 'url.php', 'index.php', 'dashboard.php', 'install.php', 'router.php'], true)) {

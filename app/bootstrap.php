@@ -15,6 +15,10 @@ require_once __DIR__ . '/auth.php';
 
 date_default_timezone_set('UTC');
 umask(0077);
+// Runtime warnings can contain private paths or database details on shared hosts.
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
 
 set_exception_handler(function (\Throwable $exception): void {
     $status = $exception instanceof HttpError ? $exception->status : 500;
